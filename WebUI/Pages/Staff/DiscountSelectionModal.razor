@@ -1,0 +1,430 @@
+@using System.Text.RegularExpressions
+@using MovieTicket.Application.DataTransferObjs.Account
+<style>
+	body {
+	background-color: #f8f8f8;
+	}
+
+	.payment-container {
+	width: 80%;
+	border: 1px solid #ddd;
+	background-color: #fff;
+	}
+	.mem-search	{
+	width: 960px;
+	margin: auto;
+	}
+	.container-payment {
+	max-width: 1200px;
+	margin: auto;
+	background-color: #fff;
+	}
+
+	.payment-header {
+	background-color: #333;
+	color: #fff;
+	padding: 15px;
+	text-align: center;
+	font-weight: bold;
+	}
+
+	.section-title {
+	background-color: #e6e6e6;
+	padding: 10px;
+	font-weight: bold;
+	}
+
+	.btn-option {
+	display: block;
+	width: 100%;
+	margin-bottom: 10px;
+	text-align: left;
+	padding: 10px;
+	background-color: rgb(255, 241, 206);
+	border: none;
+	font-weight: 500;
+	}
+
+	.summary-box {
+	background-color: #fffae5;
+	padding: 15px;
+	border: 1px solid #ddd;
+	}
+
+	.countdown-box {
+	padding: 15px;
+	border: 1px solid #ddd;
+	text-align: center;
+	}
+
+	.total-amount {
+	color: #d9534f;
+	font-weight: bold;
+	font-size: 1.2rem;
+	}
+
+	.form-check-input {
+	margin-right: 10px;
+	}
+
+	.summary-container {
+	max-width: 400px;
+	margin: auto;
+	background-color: #fdfbe8;
+	border: 1px solid #ddd;
+	padding: 15px;
+	border-radius: 5px;
+	}
+
+	.summary-item {
+	display: flex;
+	justify-content: space-between;
+	padding: 10px;
+	background-color: #fff6e0;
+	border: 1px solid #ddd;
+	margin-bottom: 10px;
+	font-size: 1rem;
+	}
+
+	.summary-item.red {
+	background-color: #d9534f;
+	color: #fff;
+	font-weight: bold;
+	text-align: center;
+	}
+
+	.countdown-container {
+	text-align: center;
+	background-color: #fdfbe8;
+	padding: 15px;
+	border-radius: 5px;
+	}
+
+	.countdown-box {
+	display: inline-block;
+	background-color: #d9d9d9;
+	padding: 10px 15px;
+	border-radius: 5px;
+	margin: 5px;
+	font-weight: bold;
+	color: #d9534f;
+	font-size: 1.5rem;
+	}
+
+	.countdown-title {
+	font-size: 1rem;
+	margin-bottom: 10px;
+	font-weight: bold;
+	}
+</style>
+<div class="memSearch">
+	<div class="input-group mb-3">
+		<input type="text" class="form-control" placeholder="Số điện thoại" aria-describedby="button-addon2" @bind-value="memPhone">
+		<button class="btn btn-primary" type="button" @onclick="()=> SearchMembershipByPhone(memPhone)">Tìm kiếm</button>
+	</div>
+	@if (!String.IsNullOrEmpty(errorMessage))
+	{
+		<div class="alert alert-danger" role="alert">
+			@errorMessage
+		</div>
+	}
+</div>
+<div class="d-flex container-payment p-3">
+	<div class="payment-container">
+		@if(accountDto!=null){
+			<div class="memInfo">
+				<div class="memName">
+					<div>Thành viên: @accountDto.Name</div>
+				</div>
+				<div class="memPoint">
+					<div>Điểm hiện tại: @CurrentPoints</div>
+					<div></div>
+				</div>
+			</div>
+			<div class="section-title d-flex justify-content-between">
+				<div>GIẢM GIÁ</div>
+				<button class="btn btn-secondary" @onclick="Reload">Đặt lại</button>
+			</div>
+			<div class="p-3">
+				<!-- Phần mã giảm giá -->
+				<div class="mb-3 btn-option pe-5">
+					<label for="discountCode" class="form-label">Mã giảm giá:</label>
+					<input type="text"
+					class="form-control mb-3"
+					id="discountCode"
+					placeholder="Nhập mã giảm giá:"
+					@bind-value="CouponCode"
+					disabled="@IsVHDUsed">
+					<button class="ms-2 btn btn-success" disabled="@IsVHDUsed" @onclick="UseDiscountCode">Xác nhận</button>
+				</div>
+
+				<!-- Phần điểm VHD -->
+				<div class="mb-3 btn-option pe-5">
+					<label for="vhdPoints" class="form-label">Điểm VHD:</label>
+					<input type="number"
+					class="form-control"
+					id="vhdPoints"
+					placeholder="Sử dụng điểm"
+					@bind-value="VHDPoints"
+					disabled="@IsDiscountCodeUsed">
+					<div id="passwordHelpBlock" class="form-text ms-3">
+						<p class="m-0 p-0">Điểm hiện tại: @CurrentPoints</p>
+					</div>
+					<button class="ms-2 btn btn-success" disabled="@IsDiscountCodeUsed" @onclick="UseVHDPoints">Xác nhận</button>
+				</div>
+			</div>
+		}
+		<!-- Bước 3: Hình thức thanh toán -->
+		<div class="section-title">HÌNH THỨC THANH TOÁN</div>
+		<div class="p-3">
+			<div class="form-check">
+				<input class="form-check-input" type="radio" name="payment" id="qr" value="qr" @onchange="HandlePaymentMethodChange" checked>
+				<label class="form-check-label" for="vnpay">PayOS VHD</label>
+			</div>
+			<div class="form-check">
+				<input class="form-check-input" type="radio" name="payment" id="cash" value="cash" @onchange="HandlePaymentMethodChange">
+				<label class="form-check-label" for="cash">Tiền mặt</label>
+			</div>
+			@if (show)
+			{
+				<div class="mb-3 btn-option pe-5">
+					<label for="vhdPoints" class="form-label">Khách đưa:</label>
+					<input type="number"
+					class="form-control"
+					@bind-value="MoneyTake">
+					<div id="passwordHelpBlock" class="form-text ms-3">
+						<p class="m-0 p-0" style="font-size:20px">Trả lại: @MoneyReturn</p>
+					</div>
+					<button class="ms-2 btn btn-success" @onclick="ReturnChange">Xác nhận</button>
+				</div>
+				@if (!String.IsNullOrEmpty(errorMessage2))
+				{
+					<div class="alert alert-danger" role="alert">
+						@errorMessage2
+					</div>
+				}
+			}
+		</div>
+	</div>
+</div>
+
+@code {
+	[Parameter] public Guid BillId { get; set; }
+	[Parameter] public Guid MembershipId { get; set; }
+	[Parameter] public bool OpenDiscount {get;set;}
+	[Parameter] public EventCallback<int> Mempoint { get; set; }
+	[Parameter] public EventCallback TimerOutDiscount { get; set; }
+	[Parameter] public EventCallback<EventCallbackOfflineCounterArgs> OnAppliedDiscount { get; set; }
+	[Parameter] public EventCallback<string> Method { get; set; }
+	[Parameter] public decimal TotalMoney { get; set; }
+	private EventCallbackOfflineCounterArgs argsOfflineCounter = new();
+	private string CouponCode { get; set; } = string.Empty;
+	private int VHDPoints { get; set; } = 0;
+	private int CurrentPoints { get; set; } // Ví dụ: điểm hiện tại là 100
+	private bool IsDiscountCodeUsed { get; set; } = false;
+	private bool IsVHDUsed { get; set; } = false;
+	private bool memberCheck = true;
+	private string? location;
+	CancellationToken cancellationToken;
+	private Countdown? timer;
+	private string memPhone { get; set; }
+	private string errorMessage = string.Empty;
+	private string errorMessage2 = string.Empty;
+	private AccountDto accountDto { get; set; }
+	private string selectedPaymentMethod;
+	private decimal MoneyTake { get; set; }
+	private decimal MoneyReturn { get; set; }
+	private bool show = false;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		// if (BillId != Guid.Empty)
+		// {
+		// 	CurrentPoints = await UserHomeService.GetPointOfMembershipAsync(MembershipId, cancellationToken);
+		// }
+		//      if (OpenDiscount)
+		//      {
+		//          if (timer != null)
+		// {
+		// 	timer.Start(30);
+		// }
+		//      }
+		base.OnParametersSet();
+	}
+	protected override async Task OnAfterRenderAsync(bool firstRender)
+	{
+		if (firstRender)
+		{
+			location = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "page");
+		}
+	}
+
+	// Xử lý khi nhấn nút xác nhận mã giảm giá
+	private async void UseDiscountCode()
+	{
+		if (!string.IsNullOrEmpty(CouponCode))
+		{
+			var modal = await UserHomeService.AddDiscountToCheckAsync(new DiscountCheckRequest
+				{
+					BillId = BillId,
+					CouponCode = CouponCode,
+					Point = null
+				}, cancellationToken);
+			if (modal != "Success")
+			{
+				await JSRuntime.ToastrError(modal);
+			}
+			else
+			{
+				IsDiscountCodeUsed = true;
+				IsVHDUsed = false;
+				memberCheck = false;
+				argsOfflineCounter = new EventCallbackOfflineCounterArgs
+                    {
+                        Discount = await CalculateDiscount()
+                    };
+				await JSRuntime.ToastrSuccess("Áp dụng mã giảm giá thành công!");
+				await OnAppliedDiscount.InvokeAsync(argsOfflineCounter);
+				StateHasChanged();
+			}
+		}
+	}
+
+	// Xử lý khi nhấn nút xác nhận điểm VHD
+	private async void UseVHDPoints()
+	{
+		var modal = await UserHomeService.AddDiscountToCheckAsync(new DiscountCheckRequest
+			{
+				BillId = BillId,
+				Point = VHDPoints,
+				CouponCode = null,
+			}, cancellationToken);
+		if (modal != "Success")
+		{
+			await JSRuntime.ToastrError(modal);
+		}
+		else
+		{
+			IsVHDUsed = true;
+			IsDiscountCodeUsed = false;
+			memberCheck = false;
+			argsOfflineCounter = new EventCallbackOfflineCounterArgs
+				{
+					Discount = await CalculateDiscount()
+				};
+			await JSRuntime.ToastrSuccess("Áp dụng điểm thành công!");
+			await Mempoint.InvokeAsync(VHDPoints);
+			await OnAppliedDiscount.InvokeAsync(argsOfflineCounter);
+		}
+		StateHasChanged();
+	}
+	private async void Reload()
+	{
+		var res = await UserHomeService.ResetDiscountAsync(BillId, cancellationToken);
+		if(res) {
+			IsDiscountCodeUsed = false;
+			IsVHDUsed = false;
+			CouponCode = string.Empty;
+			memberCheck = false;
+			VHDPoints = 0;
+			await JSRuntime.ToastrSuccess("Đặt lại thành công!");
+			argsOfflineCounter = new EventCallbackOfflineCounterArgs
+                {
+                    Discount = await CalculateDiscount()
+                };
+			await OnAppliedDiscount.InvokeAsync(argsOfflineCounter);
+		}
+		else
+		{
+			await JSRuntime.ToastrError("Có lỗi xảy ra, vui lòng thử lại sau!");
+		}
+		StateHasChanged();
+	}
+
+	private async Task<decimal> CalculateDiscount()
+	{
+		var bill = await UserHomeService.GetBillForCheckOut(BillId);
+		return (decimal)(bill.AfterDiscount - bill.TotalMoney);
+	}
+
+	private async Task SearchMembershipByPhone(string phone)
+	{
+		errorMessage = string.Empty;
+		if (string.IsNullOrEmpty(phone))
+		{
+			errorMessage = "Vui lòng nhập số điện thoại!";
+			return;
+		}
+		if (!Regex.IsMatch(phone, @"^\d+$"))
+		{
+			errorMessage = "Số điện thoại chỉ được chứa chữ số!";
+			return;
+		}
+		var listAccounts = await AccountService.GetAllAsync();
+		var account = listAccounts.FirstOrDefault(x => x.Phone == phone);
+		if (account == null)
+		{
+			errorMessage = "Không tìm thấy thành viên!";
+			return;
+		}
+		else
+		{
+			accountDto = account;
+			CurrentPoints = await UserHomeService.GetPointOfMembershipAsync(account.Id, cancellationToken);
+			await UserHomeService.UpdateCheckMembershipIdAsync(BillId, memPhone, cancellationToken);
+		}
+	}
+
+	private async void ReturnChange()
+	{
+		errorMessage2 = string.Empty;
+		if (MoneyTake < TotalMoney)
+		{
+			errorMessage2 = "Số tiền khách đưa không đủ!";
+			return;
+		}
+		MoneyReturn = MoneyTake - TotalMoney;
+		StateHasChanged();
+	}
+
+	private async void HandlePaymentMethodChange(ChangeEventArgs e)
+	{
+		selectedPaymentMethod = e.Value.ToString();
+		if (selectedPaymentMethod == "qr")
+		{
+			show = false;
+			await Method.InvokeAsync("qr");
+		}
+		else if (selectedPaymentMethod == "cash")
+		{
+            show = true;
+            await Method.InvokeAsync("cash");
+		}
+		StateHasChanged();
+	}
+
+	private async void TimerOutCallback()
+	{
+		await UserHomeService.DeleteCheckAsync(BillId, cancellationToken);
+		await TimerOutDiscount.InvokeAsync();
+	}
+	public void StopTimer()
+	{
+		timer?.Stop();
+		timer?.Dispose();
+	}
+
+	public Task Reset()
+	{
+		IsDiscountCodeUsed = false;
+		IsVHDUsed = false;
+		CouponCode = string.Empty;
+		memberCheck = true;
+		errorMessage = string.Empty;
+		accountDto = null;
+		VHDPoints = 0;
+        memPhone = string.Empty;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+}

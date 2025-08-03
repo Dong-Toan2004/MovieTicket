@@ -1,0 +1,9 @@
+﻿@page "/logout"
+
+@code {
+    CancellationToken cancellationToken;
+    protected async override Task OnInitializedAsync()
+    {
+        await AuthenService.Logout();
+    }
+}
